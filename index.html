@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Animated roundwood trade flows</title>
+
+<style>
+  /* Dark, full-bleed, no scrollbars — safe inside a reveal.js <iframe>.
+     Sizes use clamp()/vmin so the overlay stays readable in a small frame. */
+  :root {
+    --fg: #e9eef5;
+    --dim: #93a3b8;
+    --panel: rgba(10, 15, 22, .62);
+    --edge: rgba(255, 255, 255, .12);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #080c12; color: var(--fg);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #deck { position: absolute; inset: 0; }
+  canvas { outline: none; }
+
+  #overlay { position: absolute; inset: 0; pointer-events: none; }
+  #overlay > * { pointer-events: auto; }
+
+  #head {
+    position: absolute; top: 0; left: 0; right: 0;
+    padding: clamp(6px, 1.6vmin, 16px) clamp(8px, 2vmin, 22px);
+    display: flex; align-items: baseline; gap: clamp(6px, 1.4vmin, 14px);
+    flex-wrap: wrap; pointer-events: none;     /* the menu re-enables its own */
+  }
+  /* the title IS the product menu: same type as a heading, with a caret */
+  #product {
+    font: inherit; font-size: clamp(14px, 3.1vmin, 27px); font-weight: 600;
+    letter-spacing: .01em; color: var(--fg); background: transparent; border: 0;
+    padding: 0 clamp(14px, 2.4vmin, 22px) 0 0; margin: 0; cursor: pointer;
+    -webkit-appearance: none; appearance: none; max-width: 62vw;
+    field-sizing: content;       /* hug the selected label, not the longest option */
+    text-overflow: ellipsis; pointer-events: auto;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'><path d='M1 1l5 5 5-5' fill='none' stroke='%23e9eef5' stroke-width='1.6'/></svg>");
+    background-repeat: no-repeat; background-position: right center;
+    background-size: clamp(8px, 1.5vmin, 12px);
+  }
+  #product:hover { color: #fff; }
+  #product option { background: #10161f; color: var(--fg); font-size: 14px; font-weight: 400; }
+  #subtitle { font-size: clamp(10px, 1.9vmin, 15px); color: var(--dim); }
+
+  /* the big year */
+  #year {
+    position: absolute; left: clamp(8px, 2vmin, 22px); bottom: clamp(42px, 8vmin, 74px);
+    font-size: clamp(26px, 6.2vmin, 58px); font-weight: 700; line-height: .9;
+    letter-spacing: -.02em; color: #fff; text-shadow: 0 2px 24px rgba(0, 0, 0, .8);
+    font-variant-numeric: tabular-nums; pointer-events: none;
+  }
+
+  #controls {
+    position: absolute; left: clamp(8px, 2vmin, 22px); right: clamp(8px, 2vmin, 22px);
+    bottom: clamp(8px, 1.6vmin, 18px);
+    display: flex; align-items: center; gap: clamp(6px, 1.4vmin, 14px);
+    background: var(--panel); border: 1px solid var(--edge);
+    border-radius: 999px; padding: clamp(4px, .9vmin, 9px) clamp(8px, 1.6vmin, 16px);
+    backdrop-filter: blur(6px);
+  }
+  #play {
+    flex: 0 0 auto; width: clamp(24px, 4.4vmin, 36px); height: clamp(24px, 4.4vmin, 36px);
+    border-radius: 50%; border: 1px solid var(--edge); background: rgba(255, 255, 255, .07);
+    color: var(--fg); font-size: clamp(10px, 1.8vmin, 14px); cursor: pointer; line-height: 1;
+  }
+  #play:hover, #speed:hover, #mode:hover, #unit:hover, #focus:hover, #replay:hover {
+    background: rgba(255, 255, 255, .16);
+  }
+  #speed, #mode, #replay {
+    flex: 0 0 auto; border-radius: 999px; border: 1px solid var(--edge);
+    background: rgba(255, 255, 255, .07); color: var(--fg); cursor: pointer;
+    font-size: clamp(8px, 1.3vmin, 11px); line-height: 1;
+    padding: clamp(3px, .7vmin, 6px) clamp(6px, 1.2vmin, 11px);
+  }
+
+  /* distance scale — same round number on both bars, EarthTime-style.
+     Left edge aligns with the title text. */
+  #scale {
+    position: absolute; left: clamp(8px, 2vmin, 22px); top: clamp(30px, 6vmin, 62px);
+    display: flex; flex-direction: column; gap: 3px;
+    font-size: clamp(9px, 1.4vmin, 12px); color: var(--dim); pointer-events: none;
+  }
+  /* zoom level + reset, directly under the scale bars */
+  #zoomreset {
+    position: absolute; left: clamp(8px, 2vmin, 22px); top: clamp(78px, 13vmin, 122px);
+    border-radius: 999px; border: 1px solid var(--edge);
+    background: rgba(255, 255, 255, .07); color: var(--dim); cursor: pointer;
+    font: inherit; font-size: clamp(8px, 1.3vmin, 11px); line-height: 1;
+    padding: clamp(3px, .7vmin, 6px) clamp(6px, 1.2vmin, 11px);
+    font-variant-numeric: tabular-nums;
+  }
+  #zoomreset:hover { background: rgba(255, 255, 255, .16); color: var(--fg); }
+  #zoomreset[disabled] { opacity: .45; cursor: default; }
+
+  #scale .bar {
+    border: 1px solid rgba(255, 255, 255, .45); border-top: 0;
+    padding: 0 0 1px 3px; min-width: 24px; line-height: 1.25;
+  }
+  .maplibregl-ctrl-top-left { display: none; }
+  #slider { flex: 1 1 auto; min-width: 60px; accent-color: #cfe3ff; cursor: pointer; }
+
+  #legend {
+    /* sits above the maplibre attribution strip */
+    position: absolute; right: clamp(8px, 2vmin, 22px); bottom: clamp(74px, 13vmin, 104px);
+    display: flex; flex-direction: column; gap: 2px; align-items: flex-end;
+    max-width: 46%; text-align: right;
+    font-size: clamp(10px, 1.75vmin, 15px); color: var(--dim); pointer-events: none;
+  }
+  #legend .key {
+    display: flex; align-items: center; gap: 6px;
+    justify-content: flex-end; flex-wrap: wrap;
+  }
+  #legend i {
+    width: clamp(7px, 1.2vmin, 11px); height: clamp(7px, 1.2vmin, 11px);
+    border-radius: 2px; display: inline-block;
+  }
+
+  #credit {
+    position: absolute; right: clamp(8px, 2vmin, 22px); top: clamp(6px, 1.6vmin, 16px);
+    font-size: clamp(8px, 1.2vmin, 11px); color: var(--dim); pointer-events: none;
+  }
+  #loading {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    font-size: clamp(11px, 1.8vmin, 15px); color: var(--dim);
+  }
+  /* maplibre's own attribution, scaled down for small frames */
+  .maplibregl-ctrl-attrib { font-size: 9px !important; opacity: .55; }
+
+  /* very small iframes: drop the least important chrome */
+  #replay[disabled] { opacity: .35; cursor: default; }
+  /* native controls, dressed for the dark UI */
+  #focus, #measure {
+    flex: 0 0 auto; border-radius: 999px; border: 1px solid var(--edge);
+    background: rgba(255, 255, 255, .07); color: var(--fg); cursor: pointer;
+    font-size: clamp(8px, 1.3vmin, 11px); line-height: 1;
+    padding: clamp(3px, .7vmin, 6px) clamp(6px, 1.2vmin, 11px);
+    -webkit-appearance: none; appearance: none; max-width: 30vw;
+    /* hug the selected label: the M49 region names are long enough ("Latin America
+       and the Caribbean") that sizing to the widest option would squeeze the year
+       slider. Browsers without field-sizing fall back to the max-width below. */
+    field-sizing: content;
+  }
+  #focus { max-width: 22vw; }
+  #focus:hover, #measure:hover { background: rgba(255, 255, 255, .16); }
+  #focus option, #measure option { background: #10161f; color: var(--fg); }
+  #unitWrap {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 6px;
+    font-size: clamp(8px, 1.3vmin, 11px); color: var(--dim);
+  }
+  #unitRange { width: clamp(48px, 9vmin, 96px); accent-color: #ffb36b; cursor: pointer; }
+  #unitLabel { min-width: 6.5em; }
+  /* crowded controls: shed the least essential buttons as the frame narrows */
+  @media (max-width: 1100px) { #measure { display: none; } }
+  @media (max-width: 900px) { #mode { display: none; } }
+  @media (max-width: 700px) { #unitWrap { display: none; } }
+  @media (max-width: 560px) { #subtitle { display: none; } #speed { display: none; } }
+  /* keep the dot-unit line, drop the region keys when there is no room */
+  @media (max-width: 760px) { #legend .key.region { display: none; } }
+  @media (max-width: 420px), (max-height: 300px) { #legend { display: none; } }
+</style>
+</head>
+
+<body>
+<div id="deck"></div>
+
+<div id="overlay">
+  <div id="head"><select id="product" aria-label="Product"></select><span id="subtitle"></span></div>
+  <div id="credit"></div>
+  <div id="scale"></div>
+  <button id="zoomreset" aria-label="Reset zoom to the default view">100%</button>
+  <div id="year"></div>
+  <div id="legend"></div>
+  <div id="controls">
+    <button id="play" aria-label="Play">▶</button>
+    <button id="speed" aria-label="Dot speed">Medium</button>
+    <button id="mode" aria-label="Playback mode">Continuous</button>
+    <label id="unitWrap"><input id="unitRange" type="range" min="0" max="4" step="1" value="3"
+           aria-label="Value per dot"><span id="unitLabel">$1M/dot</span></label>
+    <select id="focus" aria-label="Focus a country or region"></select>
+    <select id="measure" aria-label="What is measured"></select>
+    <button id="replay" aria-label="Replay this year">↻</button>
+    <input id="slider" type="range" step="1" value="0" aria-label="Year">
+  </div>
+</div>
+
+<div id="loading">loading…</div>
+
+<script>
+/* ── library loader ────────────────────────────────────────────────────────
+   Tries vendor/ first (offline, see README "Running without wifi"), falls back
+   to the CDN. Nothing here needs editing unless you re-pin versions.        */
+(function () {
+  var CDN = {
+    maplibre: 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js',
+    maplibreCss: 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css',
+    deck: 'https://unpkg.com/deck.gl@9.0.35/dist.min.js'
+  };
+
+  function tag(kind, url) {
+    return new Promise(function (ok, fail) {
+      var el = document.createElement(kind === 'css' ? 'link' : 'script');
+      if (kind === 'css') { el.rel = 'stylesheet'; el.href = url; }
+      else { el.src = url; }
+      el.onload = ok;
+      el.onerror = function () { el.remove(); fail(url); };
+      document.head.appendChild(el);
+    });
+  }
+  function withFallback(kind, local, cdn) {
+    return tag(kind, local).catch(function () { return tag(kind, cdn); });
+  }
+
+  var domReady = new Promise(function (ok) {
+    if (document.readyState !== 'loading') ok();
+    else document.addEventListener('DOMContentLoaded', ok);
+  });
+
+  var libs = withFallback('css', 'vendor/maplibre-gl.css', CDN.maplibreCss)
+    .catch(function () { /* styling only — keep going */ })
+    .then(function () { return withFallback('js', 'vendor/maplibre-gl.js', CDN.maplibre); })
+    .catch(function () { console.warn('MapLibre unavailable — arcs only, no basemap.'); })
+    .then(function () { return withFallback('js', 'vendor/deck.min.js', CDN.deck); });
+
+  Promise.all([libs, domReady]).then(function () {
+    document.getElementById('loading').remove();
+    window.initTradeMap();
+  }).catch(function (err) {
+    document.getElementById('loading').textContent =
+      'could not load deck.gl (' + err + ') — see README, "Running without wifi"';
+  });
+})();
+</script>
+
+<!-- data + app: plain <script> tags, so index.html also works from file:// -->
+<script src="data/flows.js"></script>
+<script src="js/config.js"></script>
+<script src="js/trips.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
