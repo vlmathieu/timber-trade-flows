@@ -1,0 +1,88 @@
+# Every parameter the pipeline uses. Edit here — not in the Python.
+
+years:
+  first: 1996      # first year of trade to download and keep
+  last: 2023       # last year — INCLUSIVE
+# UN Comtrade publishes a year in full roughly 6–18 months after it ends. Bump
+# `last` only once the year is genuinely complete, otherwise the map's final
+# year is missing half its reporters and looks like a trade collapse.
+
+# Harmonized System revisions in force over the period. Comtrade reports each
+# year under whichever revision was current, so the pipeline downloads and joins
+# revision by revision.
+#
+# ⚠ When a new revision appears (HS 2027 and so on) you must do BOTH:
+#    1. add the year here, and
+#    2. add a matching "HS 2027" column to correspondence_FAO_HS.json.
+#  Doing only one is caught at startup and reported, not silently ignored.
+HS_version: [1996, 2002, 2007, 2012, 2017, 2022]
+
+# M = imports, X = exports. Both are required. Every bilateral flow is reported
+# twice — once by each side — and the map deliberately keeps the two reports
+# apart. Dropping one silently halves the data.
+flowCode: ['M', 'X']
+
+# ─── WHAT TO DOWNLOAD ────────────────────────────────────────────────────────
+# 3-digit "FAO Code" values from correspondence_FAO_HS.json. These decide which
+# HS commodity codes are requested from Comtrade.
+fao_divisions: ['012',
+                '051', '052', '053',
+                '071', '072', '073', '074', '075', '076', '077']
+
+# ─── WHAT THE MAP SHOWS ──────────────────────────────────────────────────────
+# 2-digit "FAO Code Agg" values. One entry here = one item in the map's product
+# menu. Must be consistent with the download list above: asking the map to show
+# a division you never downloaded produces an empty product.
+fao_divisions_agg: ['01', '05', '07']
+
+# ─── ADDING A PRODUCT ────────────────────────────────────────────────────────
+# The correspondence table covers all fourteen FAO divisions, so a new product
+# is a config change — no code, no new data file. Add its 3-digit codes to
+# `fao_divisions` AND its 2-digit code to `fao_divisions_agg`, then re-run with
+# --refresh (a new division means new HS codes, so the data must be re-fetched).
+#
+#   Agg  3-digit codes                                  Product
+#   ---  --------------------------------------------  --------------------------------
+#   01   011 012                                       Wood in the rough (roundwood)
+#   02   021 022 023 024 025 026                       Wood simply worked or processed
+#   03   031 032 033                                   Chips, particles, residues
+#   04   041 042 043                                   Wood pellets and agglomerates
+#   05   051 052 053                                   Sawnwood
+#   06   061 062                                       Veneer sheets
+#   07   071 072 073 074 075 076 077                   Wood-based panels
+#   08   081 082 083 084                               Wood pulp
+#   09   091 092                                       Other pulp
+#   10   101 102 103 109                               Recovered paper
+#   11   111 112 113 114                               Paper and paperboard
+#   12   121 122                                       Cork
+#   13   131 132 133 134 135 136 137                   Secondary wood products
+#   14   141 142 143 144 145 146                       Secondary paper products
+#
+# Divisions 11, 13 and 14 are large (60–80 HS codes each) — expect a slow
+# download and a much heavier payload. Check the size of data/flows.js before
+# committing it.
+
+# Non-country reporters and partners, dropped by regex match on the ISO field.
+# Removes 'World', 'Areas, nes', 'Free Zones', 'Bunkers', 'Other Asia, nes' and
+# the rest of the aggregate pseudo-reporters.
+excluded_iso: ['XX', '_X', '\d']
+
+# Columns carried out of the raw Comtrade download. Raw Comtrade spelling here;
+# the pipeline renames them to snake_case downstream.
+col_keep: ['period',
+           'reporterISO',
+           'reporterDesc',
+           'flowCode',
+           'partnerISO',
+           'partnerDesc',
+           'FAO Code Agg',
+           'FAO Product Agg',
+           'netWgt',
+           'primaryValue']
+
+# Flows kept per division-year in the browser payload, ranked separately by each
+# of the four value columns and then unioned — so the map's top-N is exact
+# whichever measure the viewer picks. The page draws `arcs.topN` (600) of them,
+# so there is no point going far below that. Raising it makes data/flows.js
+# bigger for arcs nobody sees.
+keep_per_year: 400

@@ -1,4 +1,4 @@
-# Animated roundwood trade flows
+# Animated roundwood trade flows map
 
 Dots travelling along curved origin→destination routes, EarthTime-style, on a dark MapLibre
 basemap. deck.gl `ScatterplotLayer` for the dots — positions and colours recomputed each
@@ -67,7 +67,7 @@ double-clicking `index.html` and served from GitHub Pages, and it embeds as an `
 in a reveal.js deck.
 
 ```
-animated-trade-flows/
+timber-trade-flows/
 ├── index.html            page + styling + the CDN/vendor loader
 ├── js/
 │   ├── config.js         ⭐ every knob you might want to turn
@@ -76,20 +76,32 @@ animated-trade-flows/
 ├── data/
 │   ├── centroids.csv     ⭐ iso3 → lat, lon, macro-region (edit to fix coordinates)
 │   ├── prepared-trade-data.parquet.gzip   local copy of the trade data (1.0 MB)
-│   └── flows.js          generated payload (committed; 1.9 MB, all three products)
+│   ├── flows.js          generated payload (committed; 1.9 MB, all three products)
+│   └── interim/          pipeline scratch space (gitignored, safe to delete)
 ├── scripts/
-│   ├── export_local_data.py  ⭐ pipeline CSV → the local parquet (needs polars)
 │   ├── prepare_data.py   ⭐ local parquet → data/flows.js
 │   └── vendor.sh         download deck.gl + MapLibre into vendor/ for offline use
+├── pipeline/             rebuild the data: new years, new products
+│   ├── README.md         ⭐ start here to add a year or a product
+│   ├── config.yaml       ⭐ years, FAO divisions, every parameter
+│   ├── build_data.py     the one command — chains the five stages below
+│   ├── fetch_uncomtrade.py   UN Comtrade download (the only step needing an API key)
+│   ├── join_fao_code.py      HS codes → FAO product codes
+│   ├── filter_data.py        clean, trim, aggregate to FAO division
+│   ├── mirror_flows.py       pair each flow's exporter and importer reports
+│   └── correspondence_FAO_HS.json   HS ↔ FAO table, all 14 divisions
+├── docs/
+│   ├── DECISIONS.md      why the map is built this way; what was tried and dropped
+│   └── VALORISATION.md   where this goes: website, lecture, social
 └── vendor/               created by vendor.sh; empty by default (CDN is used)
 ```
 
 ## Run it
 
 ```zsh
-open animated-trade-flows/index.html          # straight from disk, works
+open index.html                     # straight from disk, works
 # or, closer to how GitHub Pages serves it:
-cd animated-trade-flows && python3 -m http.server 8000   # → http://localhost:8000
+python3 -m http.server 8000         # → http://localhost:8000
 ```
 
 Dots animate as soon as the page loads. The year clock starts paused; press **space** or
@@ -121,9 +133,8 @@ fixed-width convention.
 `data/prepared-trade-data.parquet.gzip` (1.0 MB, committed) is the visualisation's own copy
 of the trade data: all three FAO divisions, the four value columns, self-trade and
 centroid-less countries already dropped, and only the flows that actually ship (the top 400
-per division-year, ranked separately by each value column and unioned). It exists so the
-whole `animated-trade-flows/` folder can be copied into another repository and still rebuild
-itself — the pipeline's `results/` folder is gitignored and not part of a clone.
+per division-year, ranked separately by each value column and unioned). It is committed so a
+fresh clone can rebuild the payload without re-downloading 43 MB from UN Comtrade.
 
 `data/flows.js` (1.9 MB, committed) is the payload the page loads: `meta.products`,
 a `nodes` table shared across all three products, and `flows` keyed by division then year.
@@ -131,24 +142,26 @@ a `nodes` table shared across all three products, and `flows` keyed by division 
 ## Regenerating the data
 
 ```zsh
-# only when the pipeline output changes: results/ CSV -> the local parquet
-python3 animated-trade-flows/scripts/export_local_data.py
-
-# any time: local parquet -> data/flows.js
-python3 animated-trade-flows/scripts/prepare_data.py
+python3 pipeline/build_data.py              # local parquet -> data/flows.js
+python3 pipeline/build_data.py --refresh    # re-download from UN Comtrade first
 ```
 
-**Dependency note:** `prepare_data.py` used to be standard-library only. Reading parquet
-needs a library, so both scripts now require **polars** (already a project dependency, see
-`workflow/envs/polars.yaml`). Viewing the page still requires nothing at all — `data/flows.js`
-is committed — so only *regenerating* the payload has this requirement.
+Adding a **new year** or a **new product** is a change to `pipeline/config.yaml` followed by
+`--refresh`. Step-by-step walkthroughs for both, plus troubleshooting, are in
+[`pipeline/README.md`](pipeline/README.md).
 
-`export_local_data.py` reads the pipeline's
-`results/network_analysis/country_lvl/intermediary/mirror_flows.csv` (⭐ `SOURCE_CSV`), keeps
-the divisions listed in ⭐ `DIVISIONS`, drops self-trade and countries without a centroid, and
-cuts to ⭐ `KEEP_PER_YEAR` flows per division-year. `prepare_data.py` then joins
-`data/centroids.csv` and writes `window.TRADE_FLOWS`; ⭐ `LABELS` there controls what the
-title menu calls each division.
+Only `--refresh` needs a UN Comtrade API key; everything downstream runs from the committed
+parquet. Two runs on the same input produce byte-identical output, so a `git diff` on
+`data/flows.js` after a rebuild shows real data changes only.
+
+**Dependency note:** viewing the page requires nothing at all — `data/flows.js` is committed.
+Only *regenerating* the payload needs Python and the packages in `requirements.txt`.
+
+`build_data.py` keeps the divisions listed in ⭐ `fao_divisions_agg`, drops self-trade and
+countries without a centroid, and cuts to ⭐ `keep_per_year` flows per division-year (both in
+`pipeline/config.yaml`). `prepare_data.py` then joins `data/centroids.csv` and writes
+`window.TRADE_FLOWS`; ⭐ `LABELS` there controls what the title menu calls each division —
+all fourteen FAO divisions are already named, so a new product needs no edit.
 
 It is written to a `.js` file rather than `.json` on purpose: `fetch()` of a local file is
 blocked under `file://`, a `<script>` tag is not. That is what makes double-click-to-open
@@ -163,7 +176,8 @@ exact whichever column you pick.
 
 | I want to… | Edit |
 |---|---|
-| add or remove an FAO division | `scripts/export_local_data.py` → `DIVISIONS`, then re-run both scripts |
+| add or remove an FAO division | `pipeline/config.yaml` → `fao_divisions` **and** `fao_divisions_agg`, then `python3 pipeline/build_data.py --refresh` |
+| add a year of trade | `pipeline/config.yaml` → `years.last`, then `--refresh` |
 | rename a product in the title menu | `scripts/prepare_data.py` → `LABELS` |
 | change which product loads first | `js/config.js` → `product.current` (or `?product=05`) |
 | fix a country's position, or its macro-region | `data/centroids.csv` (then re-run the script) |
@@ -275,7 +289,7 @@ when the slide appears:
 ```html
 <section data-background-color="#080c12">
   <iframe class="stretch"
-          data-src="animated-trade-flows/index.html?autoplay=1&amp;year=1996&amp;speed=fast"
+          data-src="https://vlmathieu.github.io/timber-trade-flows/?autoplay=1&amp;year=1996&amp;speed=fast"
           width="1280" height="720"
           frameborder="0" scrolling="no" allowfullscreen
           style="border:0;width:100%;height:100%;background:#080c12"></iframe>
@@ -291,18 +305,21 @@ For a bare visual with no chrome, add `&amp;ui=0`; for a single fixed year,
 
 Everything is relative, so no configuration is needed:
 
-1. Commit `animated-trade-flows/` (including `data/flows.js`).
+1. Push `main`, including `data/flows.js`.
 2. Repo → **Settings → Pages** → *Source: Deploy from a branch*, branch `main`, folder `/ (root)`.
 3. Wait for the build, then open
-   `https://<user>.github.io/<repo>/animated-trade-flows/`.
+   <https://vlmathieu.github.io/timber-trade-flows/>.
 
-Note the repo's `.gitignore` excludes `results/`, so the source CSV is not published — only
-the prepared `data/flows.js` is.
+That URL is the canonical one — the personal site, the lecture deck and any social post all
+point at it rather than carrying their own copy. See [`docs/VALORISATION.md`](docs/VALORISATION.md).
+
+`.gitignore` excludes `data/interim/`, so the raw UN Comtrade download is not published —
+only the prepared `data/flows.js` and its parquet source are.
 
 ## Running without wifi (lecture mode)
 
 ```zsh
-sh animated-trade-flows/scripts/vendor.sh
+sh scripts/vendor.sh
 ```
 
 This downloads the pinned deck.gl and MapLibre files into `vendor/`. `index.html` tries

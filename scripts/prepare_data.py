@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import sys
 from datetime import date
 from pathlib import Path
@@ -40,7 +41,7 @@ HERE = Path(__file__).resolve().parent
 APP = HERE.parent                       # animated-trade-flows/
 REPO = APP.parent                       # project root
 
-# ⭐ INPUT — the local copy, written by scripts/export_local_data.py.
+# ⭐ INPUT — the local copy, written by pipeline/build_data.py (stage 5).
 SOURCE_PARQUET = APP / "data/prepared-trade-data.parquet.gzip"
 
 # Fallback only: the pipeline's own output (gitignored, may not exist).
@@ -53,15 +54,32 @@ OUTPUT_JS = APP / "data/flows.js"
 
 # ⭐ PRODUCT LABELS — what the title menu shows. Anything not listed falls back to
 #    the FAO product name from the data.
+#    Every FAO division is listed, so adding a product to pipeline/config.yaml
+#    needs no edit here. Anything unlisted falls back to the FAO product name.
 LABELS = {
     "01": "Roundwood",
+    "02": "Wood simply worked",
+    "03": "Chips and residues",
+    "04": "Wood pellets",
     "05": "Sawnwood",
+    "06": "Veneer sheets",
     "07": "Wood-based panels",
+    "08": "Wood pulp",
+    "09": "Other pulp",
+    "10": "Recovered paper",
+    "11": "Paper and paperboard",
+    "12": "Cork",
+    "13": "Secondary wood products",
+    "14": "Secondary paper products",
 }
 
 VALUE_FIELDS = ["net_wgt_exp", "primary_value_exp", "net_wgt_imp", "primary_value_imp"]
-YEAR_MIN, YEAR_MAX = 1996, 2023
-KEEP_PER_YEAR = 400          # already applied by export_local_data.py; kept for meta
+
+# Recorded in the payload's meta block only — the cut itself was already made by
+# pipeline/build_data.py, which passes the value it used. There is no year range
+# here on purpose: the pipeline owns year filtering, so a new year added to
+# pipeline/config.yaml flows straight through.
+KEEP_PER_YEAR = int(os.environ.get("KEEP_PER_YEAR", 400))
 
 
 def load_centroids(path: Path) -> dict[str, list]:
@@ -89,7 +107,7 @@ def read_rows() -> tuple[list[dict], str]:
 
     if not SOURCE_CSV.exists():
         sys.exit(f"neither {SOURCE_PARQUET.name} nor the pipeline CSV was found.\n"
-                 f"Run scripts/export_local_data.py (needs the pipeline output) first.")
+                 f"Run pipeline/build_data.py first — see pipeline/README.md.")
     if pl is None:
         sys.exit("polars is required. See the dependency note at the top of this file.")
     df = pl.read_csv(SOURCE_CSV, separator=";",
@@ -123,8 +141,6 @@ def main() -> int:
         o, d = row["exporter_iso"], row["importer_iso"]
         if o == d or o not in centroids or d not in centroids:
             skipped += 1
-            continue
-        if not (YEAR_MIN <= year <= YEAR_MAX):
             continue
         products.setdefault(div, row.get("fao_product_agg") or div)
         vals = [round(float(row[f] or 0)) for f in VALUE_FIELDS]

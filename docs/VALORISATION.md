@@ -1,0 +1,136 @@
+# Valorisation plan
+
+Where this map goes, and what has to be produced for each destination.
+
+**Canonical URL — `https://vlmathieu.github.io/timber-trade-flows/`**
+
+Every channel points at that one URL. Never copy the app into another repository: a copy
+goes stale the moment the data is refreshed, and there is then no single thing to fix.
+The personal site, the lecture deck and any social post all reference the same deployment.
+
+Deliberately **out of scope**: the paper repository (`trade_network_analysis`). The map is
+a communication artefact, not part of the reproducible workflow, and mixing them muddies
+the compendium a reviewer opens.
+
+---
+
+## Three artefacts cover three channels
+
+| Artefact | Format | Spec | Consumed by |
+|---|---|---|---|
+| Live app | static HTML on GitHub Pages | the canonical URL | site iframe, lecture slide |
+| Poster | PNG | ~1600×900, dark, tight crop | site project card, OG image, link card |
+| Social video | MP4 (H.264), no audio | 720p or 1080×1080, 30–60 s | social post, offline-lecture fallback |
+
+That is the whole production list. **No GIF anywhere** — see the note at the end.
+
+Neither the poster nor the video exists yet. Both are screen captures of the live app;
+produce them once Pages is live.
+
+---
+
+## Personal website (al-folio)
+
+Repo: `vlmathieu.github.io` (Jekyll, al-folio theme, GitHub Pages).
+
+**Format: a live iframe.** This is the only channel where interactivity survives, so use it.
+
+Add `_projects/timber-trade-flows.md` with a full-width iframe to the canonical URL.
+Precedent already in that repo: `assets/html/relativity.html` is embedded the same way.
+
+The critical detail that makes this painless: `vlmathieu.github.io/timber-trade-flows/` is
+the **same origin** as the site itself — project pages on a user account share the user
+site's origin. No cross-origin friction, and no reason to duplicate the payload into
+`assets/`.
+
+Two things the project page needs beyond the iframe:
+
+- `img:` in the frontmatter — al-folio project cards require a thumbnail. That is the PNG.
+- `description:` — al-folio turns frontmatter into OpenGraph tags, which is what social
+  link cards read. Written once, it serves both.
+
+Worth pairing with a `_posts/` entry: prose explaining what the map shows, with the map
+embedded. **That** is the thing to link from social — a bare app with no framing gets
+glanced at; an explanation with a live map in it gets read.
+
+---
+
+## Social (Bluesky)
+
+Bluesky renders neither iframes nor arbitrary HTML. Two mechanisms exist, and using both
+in one post is the right move:
+
+1. **Native video upload** — plays inline in the feed. This is what actually stops a
+   scroll. MP4, H.264, no audio, 30–60 s. Square (1080×1080) buys more vertical feed space
+   than 16:9; 720p landscape is fine if the map's aspect matters more.
+2. **Link card** — generated from the linked page's `og:image` / `og:title` /
+   `og:description`. Link the *blog post*, not the bare app, so the card has something to
+   say.
+
+**Do not upload a GIF.** Bluesky transcodes uploaded GIFs to video anyway, and rejects
+large ones — you get worse quality than the MP4 for more effort.
+
+---
+
+## Lecture (reveal.js)
+
+Target: `_teachings/2AD1N-FILIÈRE-BOIS-2025-2026.md` in the personal site, week 2 —
+*"Commerce international du bois — Introduction"*. Currently a single PDF; the
+`schedule[].materials[]` array takes a second entry alongside it.
+
+The map was built for this from the start — the CSS comments call out reveal.js iframe
+embedding, the chrome sheds controls as the frame narrows, and `?ui=0` strips it entirely.
+
+Full-bleed interactive slide:
+
+```html
+<section data-background-iframe="https://vlmathieu.github.io/timber-trade-flows/?product=01&ui=0"
+         data-background-interactive>
+```
+
+Producer: **Quarto `revealjs`** — already in use for the manuscript, and it supports
+`background-iframe` directly.
+
+### The offline problem — the one real risk
+
+A lecture room with no wifi kills the remote iframe **and** the unpkg CDN fallback the page
+uses for MapLibre and deck.gl. The map goes blank in front of an audience.
+
+Two defences, both already available:
+
+- **Commit `vendor/`.** `scripts/vendor.sh` downloads MapLibre and deck.gl locally
+  (~2.3 MB). Committed, the page works from `file://` with no network at all. Not yet done
+  — `vendor/` is absent from the repo. "Remember to run it before the lecture" is a promise
+  that will be broken exactly once, in the worst room.
+- **Keep the MP4 as fallback**, on a `data-background-video` slide, for a machine you
+  cannot control.
+
+For an offline deck: clone the repo next to the deck and point the iframe at a relative
+path instead of the canonical URL.
+
+### Useful URL parameters for slides
+
+`?product=01|05|07` · `?ui=0` (hide all chrome) · `?focus=<region>` · `?year=YYYY` ·
+`?autoplay=1`. Full list in `README.md`.
+
+---
+
+## Deferred, worth doing
+
+**Deep links that address a claim.** Confirm `?year=` composes cleanly with `?product=` and
+`?focus=` in a single URL. A slide or a post that opens *directly* on Russia's 2022
+roundwood collapse gets cited; one that makes the viewer scrub for it gets glanced at.
+This is the cheapest thing on this list and the one that most changes how the map is used.
+
+**A short MP4 per product** — three 20-second clips instead of one 60-second one — if the
+social post is a thread rather than a single post.
+
+---
+
+## Why no GIF
+
+It was the first idea and it is wrong for every channel here. A dark basemap with
+additive-blended dots is the worst case for a 256-colour palette: the cream→brick ramp
+bands visibly. It would cost several MB in the repository, and the site takes a live
+iframe, the lecture takes a live iframe, and the social platform converts GIFs to video
+regardless. Three channels, zero of them better served by a GIF.
