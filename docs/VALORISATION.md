@@ -98,10 +98,10 @@ uses for MapLibre and deck.gl. The map goes blank in front of an audience.
 
 Two defences, both already available:
 
-- **Commit `vendor/`.** `scripts/vendor.sh` downloads MapLibre and deck.gl locally
-  (~2.3 MB). Committed, the page works from `file://` with no network at all. Not yet done
-  — `vendor/` is absent from the repo. "Remember to run it before the lecture" is a promise
-  that will be broken exactly once, in the worst room.
+- **`vendor/` is committed** (2.0 MB — MapLibre 4.7.1 and deck.gl 9.0.35). The page loads
+  its libraries from `file://` with no network at all, and no step has to be remembered
+  before the lecture. Pair it with `?basemap=plain` for a genuinely zero-request page: the
+  CARTO tiles are the one thing `vendor/` does not cover.
 - **Keep the MP4 as fallback**, on a `data-background-video` slide, for a machine you
   cannot control.
 

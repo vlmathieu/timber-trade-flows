@@ -93,7 +93,7 @@ timber-trade-flows/
 ├── docs/
 │   ├── DECISIONS.md      why the map is built this way; what was tried and dropped
 │   └── VALORISATION.md   where this goes: website, lecture, social
-└── vendor/               created by vendor.sh; empty by default (CDN is used)
+└── vendor/               deck.gl + MapLibre, committed so the page works with no network
 ```
 
 ## Run it
@@ -318,12 +318,10 @@ only the prepared `data/flows.js` and its parquet source are.
 
 ## Running without wifi (lecture mode)
 
-```zsh
-sh scripts/vendor.sh
-```
+Nothing to do — `vendor/` is committed. `index.html` tries it first and silently falls back
+to the CDN, so a clone works in a room with no wifi and nobody has to remember a step.
 
-This downloads the pinned deck.gl and MapLibre files into `vendor/`. `index.html` tries
-`vendor/` first and silently falls back to the CDN, so there is nothing to switch on.
+Re-run `sh scripts/vendor.sh` only to re-download after bumping a pinned version.
 
 The basemap **tiles** still come from CARTO over the network. For a fully offline page also
 set `map.basemap: 'plain'` in `js/config.js` (or add `?basemap=plain`): arcs and particles

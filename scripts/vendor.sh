@@ -3,7 +3,10 @@
 # index.html tries vendor/ first and falls back to the CDN, so running this
 # script is the only step needed — no code change.
 #
-#   sh animated-trade-flows/scripts/vendor.sh
+#   sh scripts/vendor.sh          (from the repository root)
+#
+# vendor/ is committed, so this only needs re-running after bumping a version
+# above — keep the pins here and the CDN block in index.html in step.
 #
 # NOTE: the CARTO basemap *tiles* still come from the network. For a fully
 # offline lecture also set  map.basemap: 'plain'  in js/config.js (or add
