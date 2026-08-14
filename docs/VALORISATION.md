@@ -117,10 +117,23 @@ path instead of the canonical URL.
 
 ## Deferred, worth doing
 
-**Deep links that address a claim.** Confirm `?year=` composes cleanly with `?product=` and
-`?focus=` in a single URL. A slide or a post that opens *directly* on Russia's 2022
-roundwood collapse gets cited; one that makes the viewer scrub for it gets glanced at.
-This is the cheapest thing on this list and the one that most changes how the map is used.
+**Deep links that address a claim.** ✅ Confirmed — the three parameters compose in any
+order, so a slide or a post can open *directly* on Russia's 2022 roundwood collapse:
+
+```text
+https://vlmathieu.github.io/timber-trade-flows/?product=01&year=2022&focus=europe
+```
+
+`?product=` is resolved first, the year list is rebuilt from the chosen product, and
+`?year=` is matched against *that* list (`pickStartYear()`); `?focus=` is independent of
+both. Verified in a browser across eight combinations.
+
+The one trap: every fallback is **silent**. `?year=1995` opens on 1996 and `?product=99`
+opens on Roundwood, neither with any warning. Harmless today — all three shipped products
+carry the identical contiguous 1996–2023 range, checked in the payload — but a fourth
+product with a shorter range would make a stale deep link land on the wrong year in front
+of an audience, looking authoritative. Worth a `console.warn` in `pickStartYear()` before
+any product is added.
 
 **A short MP4 per product** — three 20-second clips instead of one 60-second one — if the
 social post is a thread rather than a single post.
