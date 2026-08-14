@@ -19,13 +19,55 @@ the compendium a reviewer opens.
 | Artefact | Format | Spec | Consumed by |
 |---|---|---|---|
 | Live app | static HTML on GitHub Pages | the canonical URL | site iframe, lecture slide |
-| Poster | PNG | ~1600×900, dark, tight crop | site project card, OG image, link card |
+| Poster | PNG | 1600×900, full world | README, site project card, OG image, link card |
+| Tight crop | PNG | from the same capture | lecture slide, article illustration |
 | Social video | MP4 (H.264), no audio | 720p or 1080×1080, 30–60 s | social post, offline-lecture fallback |
 
 That is the whole production list. **No GIF anywhere** — see the note at the end.
 
-Neither the poster nor the video exists yet. Both are screen captures of the live app;
-produce them once Pages is live.
+The poster exists: `images/poster.png`, embedded at the top of `README.md`. The tight crop
+and the video do not.
+
+One image serves four destinations, because the four agree. README and the al-folio card
+both want the whole world at a glance; the OG and GitHub-social crops are centre crops of
+that same frame. The only constraint this imposes is a **safe zone**: on 1600×900, an OG
+card (1.91:1) takes 31 px off the top and bottom and a GitHub social preview (2:1) takes
+50 px, so nothing that matters may live in those bands. The MapLibre/CARTO attribution
+does, which is why the credit is repeated in prose wherever a cropped copy is used.
+
+### Recapturing it
+
+```zsh
+node scripts/poster.mjs
+```
+
+Needs Chrome and macOS `sips`; no other dependency. Overridable:
+
+```zsh
+node scripts/poster.mjs '?product=05&year=2018&focus=world&dotunit=500000&ui=0' images/sawnwood.png
+POSTER_WAIT=22000 node scripts/poster.mjs      # a different frame of the same swarm
+```
+
+Settled while producing it, and each choice is in the script's comments: **2021** because
+a dense year makes a better picture and 2022 — the collapse — makes a sparse one, so the
+collapse belongs in a deep link instead; **`?dotunit=500000`** (twice the default density)
+because a still has no motion to carry the eye and needs the swarm to do it; **`?ui=0`**
+because al-folio and the link cards render their own title and the chrome would only fall
+in the cropped band; **`?focus=world`** because focus mode dims everything unselected,
+which turns to mush at thumbnail size.
+
+The capture is **not deterministic** — dot positions come from `performance.now()`, so
+every run yields a different frame of the same steady state. That is fine: a poster is
+chosen, not computed. Run it again if you dislike the frame.
+
+**The trap, if you ever rewrite this:** `chrome --headless --screenshot` needs
+`--virtual-time-budget` for the animation to advance at all, and under virtual time
+MapLibre never paints its tiles. You get dots on a pure black rectangle — a plausible
+image with no continents in it. Driving Chrome over the DevTools protocol and waiting real
+seconds is the entire reason `poster.mjs` exists.
+
+Kept as PNG at 987 KB rather than a 385 KB JPEG: this is a dark image built from additive
+blending, the exact case where JPEG bands — the same reason there is no GIF here.
 
 ---
 

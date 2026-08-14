@@ -1,5 +1,7 @@
 # Animated roundwood trade flows map
 
+![Roundwood trade flows, 2021](images/poster.png)
+
 Dots travelling along curved origin→destination routes, EarthTime-style, on a dark MapLibre
 basemap. deck.gl `ScatterplotLayer` for the dots — positions and colours recomputed each
 frame — over a whisper-faint `PathLayer` so routes too small to earn a dot don't disappear.
@@ -78,8 +80,11 @@ timber-trade-flows/
 │   ├── prepared-trade-data.parquet.gzip   local copy of the trade data (1.0 MB)
 │   ├── flows.js          generated payload (committed; 1.9 MB, all three products)
 │   └── interim/          pipeline scratch space (gitignored, safe to delete)
+├── images/
+│   └── poster.png        the illustration above; remake with scripts/poster.mjs
 ├── scripts/
 │   ├── prepare_data.py   ⭐ local parquet → data/flows.js
+│   ├── poster.mjs        recapture images/poster.png (Chrome, no dependencies)
 │   └── vendor.sh         download deck.gl + MapLibre into vendor/ for offline use
 ├── pipeline/             rebuild the data: new years, new products
 │   ├── README.md         ⭐ start here to add a year or a product
